@@ -1,0 +1,16 @@
+import { useEffect,useState } from 'react'
+import { Check, X, CalendarDays, MapPin, RefreshCw, Inbox } from 'lucide-react'
+import api,{getErrorMessage} from '../api'
+const date=v=>v?new Date(v).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'
+export default function Requests({mode='received'}){
+ const [rows,setRows]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [notice,setNotice]=useState('')
+ const load=()=>{setLoading(true);api.get(mode==='returns'?'/returns':'/requests').then(r=>setRows(r.data?.data||[])).catch(e=>setError(getErrorMessage(e))).finally(()=>setLoading(false))}
+ useEffect(()=>{load()},[mode])
+ const action=async(id,type)=>{setError('');setNotice('');try{const path=type==='approve'?`/approve/${id}`:type==='reject'?`/reject/${id}`:`/return/${id}`;const r=await api.put(path);setNotice(r.data?.message||'Updated successfully');load()}catch(e){setError(getErrorMessage(e))}}
+ const isReturn=mode==='returns'
+ return <div className="page-content"><div className="page-intro"><div><div className="eyebrow">{isReturn?'COMPLETE THE SHARING CIRCLE':'YOUR COMMUNITY INBOX'}</div><h2>{isReturn?'Return confirmations':'Requests received'}</h2><p>{isReturn?'Confirm returned items to make them available again.':'Review borrowing requests from people in your community.'}</p></div><div className="intro-icon"><Inbox/></div></div>
+ {error&&<div className="form-error">{error}</div>}{notice&&<div className="form-success">{notice}</div>}
+ {loading?<div className="loading-line">Loading requests...</div>:rows.length===0?<div className="empty-state"><div className="empty-icon"><Inbox/></div><h3>{isReturn?'No returns waiting':'No requests yet'}</h3><p>{isReturn?'When a borrower asks to return an item, it will appear here.':'New borrowing requests from your community will appear here.'}</p></div>:
+ <div className="request-list">{rows.map(row=><article className="request-card" key={row._id}><div className="request-item-image"><img src={row.item?.image} alt={row.item?.name}/></div><div className="request-main"><div className="card-topline"><span className="category-tag">{row.item?.category||'Shared item'}</span><span className={`status-pill status-${(row.status||'').toLowerCase().replaceAll(' ','-')}`}>{row.status}</span></div><h3>{row.item?.name||'Item'}</h3><p className="request-person">Requested by <strong>{row.borrower?.name||'Community member'}</strong></p><div className="request-dates"><span><CalendarDays size={14}/> Borrow: {date(row.borrowDate)}</span><span><CalendarDays size={14}/> Return: {date(row.returnDate)}</span></div><p className="request-location"><MapPin size={14}/>{row.borrower?.location||'Location not provided'} · {row.borrower?.phone||''}</p>
+ <div className="request-actions">{isReturn?<button className="btn btn-primary" onClick={()=>action(row._id,'return')}><Check size={16}/> Confirm returned</button>:row.status==='Pending'?<><button className="btn btn-primary" onClick={()=>action(row._id,'approve')}><Check size={16}/> Approve</button><button className="btn btn-outline-danger" onClick={()=>action(row._id,'reject')}><X size={16}/> Reject</button></>:null}</div></div></article>)}</div>}</div>
+}

@@ -1,0 +1,24 @@
+import { useEffect, useState } from 'react'
+import { Search, MapPin, Package, X, CalendarDays, ArrowRight } from 'lucide-react'
+import api, { getErrorMessage } from '../api'
+
+const categories=['All','Education','Tools','Electronics','Sports','Kitchen','Travel','Furniture']
+export default function BrowseItems({user}) {
+  const [items,setItems]=useState([]); const [loading,setLoading]=useState(true)
+  const [category,setCategory]=useState('All'); const [search,setSearch]=useState('')
+  const [selected,setSelected]=useState(null); const [dates,setDates]=useState({borrowDate:'',returnDate:''})
+  const [notice,setNotice]=useState(''); const [error,setError]=useState('')
+  const load=async()=>{setLoading(true);try{const r=category==='All'?await api.get('/items'):await api.get(`/items/category/${category}`);setItems(r.data?.data||[])}catch(e){setError(getErrorMessage(e))}finally{setLoading(false)}}
+  useEffect(()=>{load()},[category])
+  const searchItems=async e=>{e?.preventDefault();if(!search.trim()){load();return}setLoading(true);try{const r=await api.get(`/search/${encodeURIComponent(search.trim())}`);setItems(r.data?.data||[])}catch(e){setError(getErrorMessage(e))}finally{setLoading(false)}}
+  const request=async e=>{e.preventDefault();setError('');setNotice('');try{const r=await api.post('/request',{item:selected._id,borrowDate:new Date(dates.borrowDate).toISOString(),returnDate:new Date(dates.returnDate).toISOString()});setNotice(r.data?.message||'Request sent!');setSelected(null);setDates({borrowDate:'',returnDate:''})}catch(e){setError(getErrorMessage(e))}}
+  return <div className="page-content">
+    <div className="page-intro"><div><div className="eyebrow">FIND SOMETHING USEFUL</div><h2>Explore your community</h2><p>Good things are meant to be shared. Find what you need, close to home.</p></div><div className="intro-stat"><strong>{items.length}</strong><span>items shown</span></div></div>
+    {notice&&<div className="form-success">{notice}</div>}{error&&<div className="form-error">{error}</div>}
+    <form className="search-bar" onSubmit={searchItems}><Search size={19}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search books, tools, electronics..."/>{search&&<button type="button" className="icon-button" onClick={()=>{setSearch('');setCategory('All');load()}}><X size={17}/></button>}<button className="btn btn-primary">Search</button></form>
+    <div className="category-row">{categories.map(c=><button key={c} className={`category-filter ${category===c?'chosen':''}`} onClick={()=>{setCategory(c);setSearch('')}}>{c}</button>)}</div>
+    {loading?<div className="loading-line">Loading available items...</div>:items.length===0?<div className="empty-state"><div className="empty-icon"><Search/></div><h3>No items found</h3><p>Try another keyword or category.</p><button className="btn btn-outline" onClick={()=>{setSearch('');setCategory('All')}}>Clear filters</button></div>:
+    <div className="item-grid">{items.map(item=><article className="item-card" key={item._id}><img src={item.image} alt={item.name} onError={e=>{e.currentTarget.src='https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?w=800'}}/><div className="item-card-body"><div className="card-topline"><span className="category-tag">{item.category}</span><span className="available-dot">Available</span></div><h3>{item.name}</h3><p className="item-description">{item.description}</p><div className="item-meta"><span><MapPin size={14}/>{item.location}</span><span>By {item.owner?.name||'Community member'}</span></div>{user?.role==='borrower'?<button className="btn btn-primary btn-full" onClick={()=>{setSelected(item);setError('')}}>Request to borrow <ArrowRight size={15}/></button>:<div className="owner-note">Shared by a community member</div>}</div></article>)}</div>}
+    {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelected(null)}><X/></button><span className="category-tag">{selected.category}</span><h2>Request {selected.name}</h2><p className="muted">Choose when you would like to borrow and return this item.</p><form className="form-stack" onSubmit={request}><label>Borrow date</label><div className="input-icon"><CalendarDays size={17}/><input type="date" value={dates.borrowDate} min={new Date().toISOString().slice(0,10)} onChange={e=>setDates({...dates,borrowDate:e.target.value})} required/></div><label>Return date</label><div className="input-icon"><CalendarDays size={17}/><input type="date" value={dates.returnDate} min={dates.borrowDate||new Date().toISOString().slice(0,10)} onChange={e=>setDates({...dates,returnDate:e.target.value})} required/></div>{error&&<div className="form-error">{error}</div>}<button className="btn btn-primary btn-full">Send borrow request <ArrowRight size={16}/></button></form></div></div>}
+  </div>
+}
